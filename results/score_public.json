@@ -45,15 +45,15 @@
   },
   "s2.shard: every parcel exactly once": {
     "max": 4,
-    "got": 0
+    "got": 4
   },
-  "s2.shard: imbalance 2.25× (≤ 1.25)": {
+  "s2.shard: imbalance 1.02× (≤ 1.25)": {
     "max": 3,
-    "got": 0
+    "got": 3
   },
-  "s2.queue policy implemented": {
+  "s2.queue policy cost vs reference on public seeds (×0.78, ×0.40, ×0.69, ×0.51, ×0.84, ×0.51; ≤ ×1.25 = full)": {
     "max": 8,
-    "got": 0
+    "got": 8
   },
   "s2.w1 scaling curve measured (efficiency shape checked by TA)": {
     "max": 3,
@@ -64,7 +64,7 @@
     "got": 0
   },
   "total": [
-    40,
+    55,
     67
   ]
 }

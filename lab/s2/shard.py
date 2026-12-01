@@ -7,11 +7,18 @@ There are two separate problems in the code below.
 """
 from __future__ import annotations
 
+import zlib
+
 
 def shard_key(parcel_id: str) -> str:
-    # parcel ids look like "HCM-0042-0000137": depot - route - sequence
-    return parcel_id.split("-")[0]
+    # parcel ids look like "HCM-0042-0000137": depot - route - sequence.
+    # Fix 2 (imbalance): keying by depot sends every HCM parcel (~45 %) to one worker.
+    # The full id is unique per parcel, so a hash of it spreads evenly.
+    return parcel_id
 
 
 def shard_of(key: str, n: int) -> int:
-    return hash(key) % n
+    # Fix 1 (duplicates/missing): built-in hash() of a str is salted per process
+    # (PYTHONHASHSEED), so each spawned worker computed a different shard for the same key.
+    # crc32 is deterministic across processes and machines.
+    return zlib.crc32(key.encode()) % n

@@ -1,0 +1,106 @@
+{
+  "time": 1796121473.749423,
+  "matrix": {
+    "n": 8,
+    "seconds": {
+      "w1/sequential": 1.9032345830346458,
+      "w1/threads": 1.7817995420191437,
+      "w1/processes": 0.6249171670060605,
+      "w1/async": 1.7882232500123791,
+      "w2/sequential": 1.1111622079624794,
+      "w2/threads": 0.22882554196985438,
+      "w2/processes": 0.3765587499947287,
+      "w2/async": 1.0996741669951007,
+      "w3/sequential": 6.033273792010732,
+      "w3/threads": 0.7561556250439025,
+      "w3/processes": 0.9682470830157399,
+      "w3/async": 0.7782217920175754
+    },
+    "time": 1796121215.126985,
+    "fingerprint": {
+      "python": "3.12.6",
+      "os": "Darwin 25.3.0",
+      "machine": "arm64",
+      "cpu_count": 8,
+      "node_hash": "43fa6708f582",
+      "time": 1796121215.127091,
+      "torch": "2.15.0",
+      "torch_cuda": null,
+      "torch_hip": null,
+      "cuda_available": false,
+      "mps_available": true
+    },
+    "predictions_sha": "f688492b5b21228c",
+    "predictions_mtime": 1796121151.743205
+  },
+  "scale_w1_processes": {
+    "w": "w1",
+    "mode": "processes",
+    "seconds": {
+      "1": 2.319792083988432,
+      "2": 1.0471421249676496,
+      "4": 0.5914216669625603,
+      "8": 0.5748670420143753
+    },
+    "time": 1796121224.89788,
+    "fingerprint": {
+      "python": "3.12.6",
+      "os": "Darwin 25.3.0",
+      "machine": "arm64",
+      "cpu_count": 8,
+      "node_hash": "43fa6708f582",
+      "time": 1796121224.8979661,
+      "torch": "2.15.0",
+      "torch_cuda": null,
+      "torch_hip": null,
+      "cuda_available": false,
+      "mps_available": true
+    }
+  },
+  "shard": {
+    "n": 4,
+    "total": 6000,
+    "processed_once": 6000,
+    "duplicates": 0,
+    "missing": 0,
+    "per_worker": {
+      "0": 1535,
+      "1": 1474,
+      "2": 1464,
+      "3": 1527
+    },
+    "per_worker_s": {
+      "0": 0.7172893750248477,
+      "1": 0.6882851669797674,
+      "2": 0.6820745000150055,
+      "3": 0.7046361669781618
+    },
+    "wall_s": 0.9412184579996392,
+    "imbalance": 1.0233333333333334,
+    "time": 1796121410.321685
+  },
+  "autoscale_cpu_sim": {
+    "seed": 1969,
+    "cold_s": 0.30014285799961726,
+    "p95_wait_s": 154,
+    "slo_violation_rate": 0.9489742240925828,
+    "worker_seconds": 239.0,
+    "late_task_seconds": 145921.0,
+    "cost": 29423.2,
+    "scale_changes": 0,
+    "served": 1901,
+    "time": 1796121465.01008
+  },
+  "autoscale_queue_sim": {
+    "seed": 1969,
+    "cold_s": 0.30014285799961726,
+    "p95_wait_s": 0,
+    "slo_violation_rate": 0.0,
+    "worker_seconds": 350.0,
+    "late_task_seconds": 0.0,
+    "cost": 350.0,
+    "scale_changes": 8,
+    "served": 1901,
+    "time": 1796121465.085269
+  }
+}

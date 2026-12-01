@@ -50,15 +50,36 @@ def policy_cpu(obs: Obs, mem: dict) -> int:
 
 
 def policy_queue(obs: Obs, mem: dict) -> int:
-    """TODO (section 2, stage 6): scale on the work that is waiting, not on CPU.
+    """Scale on the work that is waiting, not on CPU (IO-bound workers barely use CPU).
 
-    Things a good answer thinks about (no formula given on purpose):
-      * how much work one worker clears per decision interval
-      * workers that are still starting will help soon, but not now
-      * a burst that lasts less than one cold start
-      * scaling down too eagerly, then paying the cold start again
+    Plan the fleet for the moment new workers will actually be Ready (now + cold_s):
+      rate     ~ tasks/s arriving now = served this second + growth of the queue per second
+      future   = rate extrapolated over one cold start if traffic is rising (never below rate)
+      drain    = extra tasks/s needed to clear the current backlog within ~cold_s / 2
+      need     = ceil(HEADROOM * (future + drain) / capacity)
+    Starting workers count toward the current fleet (they help soon, so do not order them twice).
+    Scale-down only to the highest recommendation of the last cold_s seconds: dropping a worker
+    we need again soon would cost another full cold start.
     """
-    raise NotImplementedError("TODO: section 2, stage 6")
+    headroom, drain_frac = 1.2, 0.5
+    prev_wait = mem.get("prev_wait", obs.waiting)
+    rate = obs.running + max(0, obs.waiting - prev_wait) / DECIDE_EVERY
+    prev_rate = mem.get("prev_rate", rate)
+    mem["prev_wait"], mem["prev_rate"] = obs.waiting, rate
+
+    horizon = max(obs.cold_s, 1.0)
+    slope = (rate - prev_rate) / DECIDE_EVERY
+    future = rate + max(0.0, slope) * horizon
+    drain = obs.waiting / max(1.0, drain_frac * horizon)
+    need = math.ceil(headroom * (future + drain) / obs.capacity)
+
+    current = obs.ready + obs.starting
+    hist = mem.setdefault("recs", [])
+    hist.append((obs.t, need))
+    mem["recs"] = hist = [(t, d) for t, d in hist if obs.t - t <= horizon]
+    if need < current:
+        need = max(d for _, d in hist)
+    return need
 
 
 POLICIES = {"cpu": policy_cpu, "queue": policy_queue}
