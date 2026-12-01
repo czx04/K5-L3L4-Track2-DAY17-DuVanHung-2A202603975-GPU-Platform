@@ -3,6 +3,18 @@
 # matrix uses this count; an explicit --n must match it. Do not edit after measuring.
 # A number and one sentence of why. Wrong predictions cost nothing; missing reasoning does.
 n_workers: 8
-w1_route_cost:   {threads: 0.0, processes: 0.0, async: 0.0, why: ""}
-w2_checksum:     {threads: 0.0, processes: 0.0, async: 0.0, why: ""}
-w3_remote_call:  {threads: 0.0, processes: 0.0, async: 0.0, why: ""}
+w1_route_cost:
+  threads: 1.0
+  processes: 3.0
+  async: 1.0
+  why: "Giả sử tính toán bằng Python thuần, GIL hạn chế threads và async không giúp CPU-bound; processes chạy song song nhưng tốn chi phí spawn và pickle."
+w2_checksum:
+  threads: 3.0
+  processes: 2.0
+  async: 1.0
+  why: "Giả sử buffer đủ lớn để hashlib.sha256 nhả GIL, threads có thể tính song song và ít overhead hơn processes; async một thread không tăng tốc tính toán."
+w3_remote_call:
+  threads: 7.0
+  processes: 5.0
+  async: 7.5
+  why: "Thời gian chủ yếu là chờ mạng 60 ms nên 8 tác vụ có thể chờ đồng thời; async có overhead thấp, còn processes tốn thêm spawn và pickle."
