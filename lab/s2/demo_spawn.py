@@ -7,13 +7,20 @@ import multiprocessing as mp
 import os
 from concurrent.futures import ProcessPoolExecutor
 
-mp.set_start_method("spawn", force=True)
 
 
 def square(x):
     return x * x
 
 
-print(f"pid {os.getpid()} starting a pool")
-with ProcessPoolExecutor(2) as pool:
-    print(list(pool.map(square, range(8))))
+def main():
+    print(f"pid {os.getpid()} starting a pool")
+    with ProcessPoolExecutor(2) as pool:
+        print(list(pool.map(square, range(8))))
+
+
+# spawn starts a fresh interpreter that RE-IMPORTS this file. Without the guard, every child
+# would run the pool code again on import (recursive pools -> BrokenProcessPool).
+if __name__ == "__main__":
+    mp.set_start_method("spawn", force=True)
+    main()
