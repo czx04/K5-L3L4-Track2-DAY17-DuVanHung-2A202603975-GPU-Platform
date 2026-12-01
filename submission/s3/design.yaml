@@ -1,0 +1,68 @@
+# Section 3 · machine-readable half of the design. The checker recomputes every number here.
+# The WHY lives in DESIGN.md.
+app:
+  name: "LogiX-VN internal SOP assistant (RAG chatbot)"
+  one_line: "10,000 LogiX-VN staff ask questions about warehouse/delivery SOPs and policies; answers stream with citations to the source documents."
+load:
+  peak_rps: 10          # 10,000 staff x 10 questions/day = 100k/day; over 8 working hours = ~3.5 req/s avg; x3 peak
+  peak_to_avg: 3
+  slo_p95_ms: 2000      # time to first streamed token (TTFT), end to end
+  assumption_why: "Pilot of 100 users asks ~10 questions/person/day; scaling 100x gives 100k/day concentrated in 8 working hours (~3.5 req/s). Questions bunch up at 9-10h and right after lunch, so peak is ~3x average = 10 req/s. Chat answers stream, so users judge speed by the first token: 2 s p95."
+tiers:
+  - name: chat-api
+    kind: Deployment
+    bound: io             # holds streaming connections open; waits on retrieval and the LLM
+    load_share: 1.0
+    per_replica_rps: 8    # one async process: ~60 ms CPU per request for prompt assembly + SSE relay, rest is waiting
+    target_util: 0.6
+    replicas_peak: 3      # ceil(10*1.0 / (8*0.6)) = ceil(2.08) = 3
+    replicas_min: 2       # two zones, survive one pod loss
+    latency_s: 6.5        # connection stays open for the whole streamed answer
+    in_flight: 65         # 10 * 6.5
+    cold_start_s: 10
+    scale_signal: concurrency
+    gpu: {type: none, per_replica: 0, sharing: none}
+  - name: retrieval
+    kind: Deployment
+    bound: cpu            # query embedding (small encoder on CPU) + vector DB lookup
+    load_share: 1.0
+    per_replica_rps: 10   # 1 vCPU, ~100 ms per query embedding
+    target_util: 0.7
+    replicas_peak: 2      # ceil(10 / (10*0.7)) = ceil(1.43) = 2
+    replicas_min: 1
+    latency_s: 0.15
+    in_flight: 1.5        # 10 * 0.15
+    cold_start_s: 20
+    scale_signal: cpu
+    gpu: {type: none, per_replica: 0, sharing: none}
+  - name: llm
+    kind: Deployment
+    bound: gpu            # vLLM, Llama-3.1-8B-Instruct FP8, continuous batching
+    load_share: 1.0
+    per_replica_rps: 2    # ~2000 prompt tokens (question + retrieved chunks) + ~250 output tokens per request on one L4
+    target_util: 0.7
+    replicas_peak: 8      # ceil(10 / (2*0.7)) = ceil(7.14) = 8
+    replicas_min: 1
+    latency_s: 6          # prefill ~0.4 s + 250 tokens x ~22 ms
+    in_flight: 60         # 10 * 6 -> ~7.5 sequences per GPU at peak, KV budget sized for 16
+    cold_start_s: 90      # pull image + load 8 GB weights + CUDA graph capture
+    scale_signal: queue_depth   # vllm:num_requests_waiting, not CPU (S2: CPU policy p95 wait 154 s)
+    gpu: {type: nvidia-l4, per_replica: 1, sharing: dedicated}
+evidence:
+  from_s1: {X_gpu_img_s: 19474.84464987092, T_cold_s: 0.30014285799961726}
+  from_s2: {queue_policy_p95_wait_s: 0, cpu_policy_p95_wait_s: 154}
+cost:
+  gpu_hour_usd: 0.71              # NVIDIA L4, on-demand, assumption
+  gpu_hours_per_day_min: 24       # 1 GPU x 24 h
+  gpu_hours_per_day_peak: 192     # 8 GPUs x 24 h if held at peak all day
+  usd_per_1k_requests: 0.355      # ~50 GPU-h/day with autoscaling x $0.71 = $35.5 / 100k requests
+failure_modes:
+  - what: "Index goes stale after an SOP is revised, so the bot confidently cites the old procedure"
+    detect: "Top-1 retrieval similarity drops and thumbs-down rate rises for the affected document set; doc last_indexed older than doc last_modified"
+    respond: "Re-index job triggered on document change; show the cited document's revision date; route low-similarity answers to 'not sure, see document X'"
+  - what: "KV cache saturates when users paste long documents into the question, vLLM preempts running sequences and TTFT explodes"
+    detect: "vllm:gpu_cache_usage_perc > 0.95 and vllm:num_preemptions_total increasing; TTFT p95 > 2 s"
+    respond: "Cap max input tokens per request, reduce top-k retrieved chunks under pressure, scale llm on queue depth"
+  - what: "Monday 9:00 burst arrives faster than the 90 s GPU cold start (lambda x T_cold = 900 requests queued)"
+    detect: "vllm:num_requests_waiting rising while replicas are still not Ready; TTFT p95 above SLO"
+    respond: "Scheduled pre-warm to working-hours minimum at 8:45; bounded queue in chat-api returning 429 with Retry-After instead of timing out"

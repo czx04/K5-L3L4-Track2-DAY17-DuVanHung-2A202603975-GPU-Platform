@@ -1,0 +1,39 @@
+# Scale the llm tier on QUEUE DEPTH, not CPU (Section 2: CPU policy never scaled, p95 wait 154 s;
+# queue policy p95 wait 0 s). Pre-warm on a schedule because cold start (90 s) x 10 req/s = 900 queued.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: llm
+  namespace: sop-assistant
+spec:
+  scaleTargetRef:
+    name: llm
+  minReplicaCount: 1
+  maxReplicaCount: 8               # = replicas_peak in design.yaml
+  pollingInterval: 5
+  cooldownPeriod: 300              # scale-down slowly: dropping a GPU we need again costs another 90 s cold start
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies:
+            - {type: Pods, value: 4, periodSeconds: 30}
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          policies:
+            - {type: Pods, value: 1, periodSeconds: 120}
+  triggers:
+    # Requests waiting in vLLM's scheduler, summed over replicas; target ~4 waiting per replica.
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus.monitoring:9090
+        query: sum(vllm:num_requests_waiting{namespace="sop-assistant"}) + sum(vllm:num_requests_running{namespace="sop-assistant"})
+        threshold: "11"            # ~ X * rho * W = 2 * 0.7 * 6 in-flight per replica (Little)
+    # Working-hours floor, set before the 9:00 burst arrives.
+    - type: cron
+      metadata:
+        timezone: Asia/Ho_Chi_Minh
+        start: 45 8 * * 1-5
+        end: 0 18 * * 1-5
+        desiredReplicas: "3"
