@@ -55,7 +55,8 @@ cost:
   gpu_hour_usd: 0.71              # NVIDIA L4, on-demand, assumption
   gpu_hours_per_day_min: 24       # 1 GPU x 24 h
   gpu_hours_per_day_peak: 192     # 8 GPUs x 24 h if held at peak all day
-  usd_per_1k_requests: 0.355      # ~50 GPU-h/day with autoscaling x $0.71 = $35.5 / 100k requests
+  gpu_hours_per_working_day_scheduled: 55  # cron floors: 14.75 h x1 + 6.75 h x3 + 2.5 h x8
+  usd_per_1k_requests: 0.3905     # 55 GPU-h x $0.71 = $39.05 / 100k requests; excludes scale-down lag/CPU/DB
 failure_modes:
   - what: "Index goes stale after an SOP is revised, so the bot confidently cites the old procedure"
     detect: "Top-1 retrieval similarity drops and thumbs-down rate rises for the affected document set; doc last_indexed older than doc last_modified"
@@ -63,6 +64,6 @@ failure_modes:
   - what: "KV cache saturates when users paste long documents into the question, vLLM preempts running sequences and TTFT explodes"
     detect: "vllm:gpu_cache_usage_perc > 0.95 and vllm:num_preemptions_total increasing; TTFT p95 > 2 s"
     respond: "Cap max input tokens per request, reduce top-k retrieved chunks under pressure, scale llm on queue depth"
-  - what: "Monday 9:00 burst arrives faster than the 90 s GPU cold start (lambda x T_cold = 900 requests queued)"
+  - what: "Monday 9:00 burst arrives faster than the 90 s GPU cold start (lambda x T_cold = 900 arrivals; queued backlog depends on Ready capacity)"
     detect: "vllm:num_requests_waiting rising while replicas are still not Ready; TTFT p95 above SLO"
     respond: "Scheduled pre-warm to working-hours minimum at 8:45; bounded queue in chat-api returning 429 with Retry-After instead of timing out"

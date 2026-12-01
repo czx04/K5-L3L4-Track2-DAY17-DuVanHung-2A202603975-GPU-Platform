@@ -19,7 +19,7 @@ Lượt export: `batch` → `results/s1.json`.
 - **Nút thắt thấy trước khi sửa:** Profile baseline cho thấy chờ dữ liệu **6,3 ms/step**, so với **17,7 ms** chuyển dữ liệu + tính toán; CPU tốn thời gian resize, đổi tensor, normalize và ghép batch.
 - **Đổi gì:** Chuyển ảnh uint8 32×32 lên GPU rồi resize thành 64×64 và normalize theo batch, thay cho tiền xử lý từng ảnh trên CPU.
 - **Trước → sau:** Train **662 → 1067 img/s**; infer **1729 → 4007 img/s**; p95 **4,13 → 4,65 ms**.
-- **Vì sao:** Giảm công việc CPU và lượng dữ liệu truyền giúp throughput tăng. GPU phải làm thêm preprocessing nên p95 có thể tăng; cần kiểm tra phạm vi timer để xác nhận nguyên nhân.
+- **Vì sao:** Giảm công việc CPU và lượng dữ liệu truyền giúp throughput tăng. Theo `lab/s1/bench.py`, timer p95 bắt đầu sau H2D và chỉ bao quanh `infer_step`, còn throughput tính toàn vòng lặp gồm DataLoader/H2D/xử lý đầu ra. Preprocessing chuyển từ CPU ngoài timer vào `infer_step` trên GPU, nên throughput tăng vẫn có thể đi kèm p95 tăng; chưa có lặp đo để tách nhiễu.
 
 ## 2. amp — thay đổi KHÔNG giúp gì
 
@@ -39,4 +39,4 @@ Lượt export: `batch` → `results/s1.json`.
 
 - **Nếu chỉ được sửa một thứ:** Tôi chọn tăng batch nếu ưu tiên throughput và đủ bộ nhớ; đây là thay đổi cho mức tăng lớn nhất trong các lần thử.
 - **Throughput tăng thì p95 tăng hay giảm; batch nào cho SLO 200 ms:** p95 có thể tăng hoặc giảm; lần tăng batch này làm p95 tăng. Infer batch **256** đạt p95 **10,25 ms**, dưới 200 ms trong benchmark; SLO đầu cuối còn phải tính thời gian chờ gom batch và truyền dữ liệu.
-- **Cold start bao nhiêu giây, gồm những phần nào:** Cấu hình batch đo được **0,300 s**. Notebook chưa có mã đo để xác định chính xác thành phần; cần xem `bench.py` có tính nạp model, chuyển lên GPU, khởi tạo CUDA/cuDNN và lần suy luận đầu hay không.
+- **Cold start bao nhiêu giây, gồm những phần nào:** Cấu hình batch đo được **0,300142858 s**. Theo `bench.py`, timer gồm dựng model, nạp state vào model, prepare (chuyển device/compile nếu có), lấy/chuyển batch đầu, infer và đồng bộ GPU; đọc checkpoint từ đĩa và dựng loader nằm ngoài timer. Đây không phải cold start toàn bộ Python/CUDA từ trạng thái chưa khởi tạo.
